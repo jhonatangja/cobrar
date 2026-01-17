@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard de Cobrança - Logística</title>
+    
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/choices.js/public/assets/styles/choices.min.css" />
+    <script src="https://cdn.jsdelivr.net/npm/choices.js/public/assets/scripts/choices.min.js"></script>
+
+    <style>
+        /* --- ESTILOS GERAIS --- */
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f4f7f6; color: #333; line-height: 1.6; }
+        .container { max-width: 1400px; margin: 20px auto; padding: 0 20px; }
+
+        /* Header */
+        .header { background-color: #fff; padding: 20px 30px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); margin-bottom: 20px; border-left: 5px solid #4a148c; }
+        .header h1 { color: #4a148c; font-size: 1.6rem; margin: 0; }
+        .header p { color: #666; margin: 5px 0 0; }
+
+        .main-content section { margin-bottom: 20px; }
+        .upload-card, .filters-card, .table-card { background: #fff; padding: 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        h2 { color: #4a148c; margin-bottom: 20px; border-bottom: 2px solid #f0f0f0; padding-bottom: 10px; font-size: 1.3rem; }
+
+        /* Upload */
+        .upload-area { border: 3px dashed #ddd; border-radius: 8px; padding: 30px; text-align: center; cursor: pointer; transition: 0.3s; }
+        .upload-area:hover { background-color: #fafafa; border-color: #9c27b0; }
+        .upload-btn { background-color: #9c27b0; color: #fff; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; font-weight: bold; }
+
+        /* Filtros */
+        .filter-group { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 15px; }
+        .filter-item { flex: 1 1 200px; display: flex; flex-direction: column; }
+        .filter-item label { font-weight: bold; font-size: 0.85rem; margin-bottom: 5px; }
+        .filter-checkbox { display: flex; align-items: center; gap: 8px; padding-bottom: 12px; font-size: 0.9rem; min-width: 220px; }
+        
+        .button-group { display: flex; gap: 10px; height: 44px; margin-top: 10px; }
+        .filter-btn { flex: 1; border: none; border-radius: 22px; font-weight: bold; color: #fff; cursor: pointer; text-transform: uppercase; font-size: 0.8rem; }
+        .apply-btn { background: #00897b; }
+        .clear-btn { background: #78909c; }
+
+        /* BOTÕES RÁPIDOS */
+        .quick-actions { margin-bottom: 15px; padding-bottom: 15px; border-bottom: 1px dashed #ddd; display: flex; gap: 10px; align-items: center; }
+        .quick-label { font-weight: bold; color: #555; font-size: 0.9rem; margin-right: 10px; }
+        .quick-btn { background-color: #fff; border: 2px solid #4a148c; color: #4a148c; padding: 8px 16px; border-radius: 20px; cursor: pointer; font-weight: bold; font-size: 0.9rem; transition: all 0.2s; display: flex; align-items: center; gap: 6px; }
+        .quick-btn:hover { background-color: #4a148c; color: #fff; }
+        .quick-btn i { font-size: 0.8rem; }
+
+        /* CARDS PRINCIPAIS */
+        .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; }
+        .metric-card { background: linear-gradient(135deg, #7b1fa2, #4a148c); color: #fff; padding: 25px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1); text-align: center; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+        .metric-card.not-delivered { background: linear-gradient(135deg, #d81b60, #ad1457); }
+        .metric-card h3 { font-size: 1.1rem; font-weight: 500; margin-bottom: 15px; opacity: 0.9; min-height: 30px; display: flex; align-items: center; justify-content: center; }
+        .metric-value { font-size: 2.5rem; font-weight: bold; line-height: 1; }
+
+        /* Tabelas */
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; background: #fff; }
+        table th, table td { padding: 12px 15px; text-align: left; border-bottom: 1px solid #ddd; white-space: nowrap; font-size: 0.9rem; }
+        table th { background: #6a1b9a; color: #fff; cursor: pointer; position: relative; padding-right: 25px; text-transform: uppercase; font-size: 0.75rem; }
+        th.sort-asc::after { content: ' ▲'; position: absolute; right: 8px; }
+        th.sort-desc::after { content: ' ▼'; position: absolute; right: 8px; }
+
+        .loading { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255,255,255,0.8); display: none; justify-content: center; align-items: center; z-index: 1000; }
+        .spinner { border: 5px solid #f3f3f3; border-top: 5px solid #9c27b0; border-radius: 50%; width: 50px; height: 50px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .toast { visibility: hidden; position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #333; color: #fff; padding: 12px 25px; border-radius: 5px; z-index: 1001; }
+        .toast.show { visibility: visible; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1><i class="fas fa-truck"></i> Dashboard de Cobrança - Motoristas</h1>
+            <p>Monitoramento de entregas, SLA e Última Baixa</p>
+        </header>
+
+        <main class="main-content">
+            <section class="upload-card">
+                <h2><i class="fas fa-upload"></i> Upload da Planilha</h2>
+                <div class="upload-area" onclick="document.getElementById('fileInput').click()">
+                    <i class="fas fa-cloud-upload-alt" style="font-size: 3rem; color: #9c27b0; margin-bottom: 15px;"></i>
+                    <p>Arraste e solte sua planilha Excel/CSV aqui</p>
+                    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" hidden>
+                </div>
+            </section>
+
+            <section id="filtersSection" class="filters-card" style="display: none;">
+                <h2><i class="fas fa-filter"></i> Filtros</h2>
+                
+                <div class="quick-actions">
+                    <span class="quick-label">Filtro Rápido:</span>
+                    <button class="quick-btn" onclick="filtrarCidadeRapida('Rio Verde')">
+                        <i class="fas fa-map-pin"></i> Rio Verde
+                    </button>
+                    <button class="quick-btn" onclick="filtrarCidadeRapida('Jataí')">
+                        <i class="fas fa-map-pin"></i> Jataí
+                    </button>
+                </div>
+
+                <div class="filter-group">
+                    <div class="filter-item"><label>Data (Coluna J):</label><select id="dataFilter" multiple></select></div>
+                    <div class="filter-item"><label>Motorista:</label><select id="entregadorFilter" multiple></select></div>
+                    <div class="filter-item"><label>Cidade:</label><select id="cidadeFilter" multiple></select></div>
+                    <div class="filter-checkbox">
+                        <input type="checkbox" id="ignoreLowToggle">
+                        <label for="ignoreLowToggle">Ignorar motoristas com < 20 pacotes</label>
+                    </div>
+                    <div class="button-group">
+                        <button class="filter-btn apply-btn" onclick="aplicarFiltro()">Aplicar</button>
+                        <button class="filter-btn clear-btn" onclick="limparFiltros()">Limpar</button>
+                    </div>
+                </div>
+            </section>
+
+            <section id="metricsSection" class="metrics-section" style="display: none;">
+                <div class="metrics-grid">
+                    <div class="metric-card">
+                        <h3><i class="fas fa-box"></i> Total de Pacotes</h3>
+                        <div class="metric-value" id="vTotal">0</div>
+                    </div>
+                    <div class="metric-card">
+                        <h3><i class="fas fa-check-circle"></i> Pacotes Entregues</h3>
+                        <div class="metric-value" id="vEnt">0</div>
+                    </div>
+                    <div class="metric-card not-delivered">
+                        <h3><i class="fas fa-times-circle"></i> Não Entregues</h3>
+                        <div class="metric-value" id="vNaoEnt">0</div>
+                    </div>
+                    <div class="metric-card">
+                        <h3><i class="fas fa-percentage"></i> Taxa de Entrega</h3>
+                        <div class="metric-value" id="vTaxa">0%</div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="tablesSection" style="display: none;">
+                <div class="table-card" id="driverSection">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <h2><i class="fas fa-table"></i> Métricas por Entregador</h2>
+                        <button onclick="copiarRelatorio()" class="upload-btn" style="padding: 8px 15px; font-size: 0.8rem;">
+                            <i class="fas fa-copy"></i> Copiar Tabela
+                        </button>
+                    </div>
+                    <div class="table-container">
+                        <table id="tMotoristas">
+                            <thead>
+                                <tr>
+                                    <th onclick="ordenar('m', 'Entregador')">Entregador</th>
+                                    <th onclick="ordenar('m', 'Total')">Total</th>
+                                    <th onclick="ordenar('m', 'Entregues')">Entregues</th>
+                                    <th onclick="ordenar('m', 'NaoEntregues')">Pendentes</th>
+                                    <th onclick="ordenar('m', 'Taxa')">Taxa (%)</th>
+                                    <th onclick="ordenar('m', 'UltimaBaixa')">Última Baixa (Geral)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="bMotoristas"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="table-card" style="margin-top: 20px;">
+                    <h2><i class="fas fa-map-marker-alt"></i> Métricas por Cidade</h2>
+                    <table id="tCidades">
+                        <thead>
+                            <tr>
+                                <th onclick="ordenar('c', 'Cidade')">Cidade</th>
+                                <th onclick="ordenar('c', 'Total')">Total</th>
+                                <th onclick="ordenar('c', 'Entregues')">Entregues</th>
+                                <th onclick="ordenar('c', 'NaoEntregues')">Pendentes</th>
+                                <th onclick="ordenar('c', 'Taxa')">Taxa (%)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="bCidades"></tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <div class="loading" id="loading"><div class="spinner"></div></div>
+    <div id="toast" class="toast"></div>
+
+    <script>
+        // CONFIGURAÇÕES
+        const COL = { DATA: "Tempo de entrega", HORA: "Horário da entrega", MOT: "Responsável pela entrega", CID: "Cidade Destino", STATUS: "Marca de assinatura", MOTIVO: "Motivos dos pacotes problemáticos" };
+        const VAL = { OK: "Recebimento com assinatura normal", NOK: "Não entregue" };
+        
+        // LISTA NEGRA: Motoristas a serem ignorados
+        const BLACKLIST_DRIVERS = ["Frqdo-FELIPE LOMBRE MUNDIM"];
+
+        let rawData = [], mData = [], cData = [];
+        let mSort = { k: 'NaoEntregues', d: 'desc' }, cSort = { k: 'NaoEntregues', d: 'desc' };
+        let choices = {};
+
+        document.getElementById('fileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            showLoading(true);
+            const reader = new FileReader();
+            reader.onload = (evt) => {
+                const wb = XLSX.read(evt.target.result, { type: 'binary' });
+                const json = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+                
+                // Filtrar motoristas da blacklist
+                rawData = json.filter(item => !BLACKLIST_DRIVERS.includes(item[COL.MOT]));
+
+                initFilters();
+                aplicarFiltro();
+                document.querySelectorAll('section').forEach(s => s.style.display = 'block');
+                showLoading(false);
+            };
+            reader.readAsBinaryString(file);
+        });
+
+        function initFilters() {
+            const getUniq = (key, isDate) => [...new Set(rawData.map(i => isDate ? (i[key] ? i[key].split(' ')[0] : null) : i[key]).filter(Boolean))].sort();
+            setupChoices('dataFilter', getUniq(COL.DATA, true).reverse());
+            setupChoices('entregadorFilter', getUniq(COL.MOT, false));
+            setupChoices('cidadeFilter', getUniq(COL.CID, false));
+        }
+
+        function setupChoices(id, list) {
+            if (choices[id]) choices[id].destroy();
+            const el = document.getElementById(id);
+            el.innerHTML = list.map(i => `<option value="${i}">${i}</option>`).join('');
+            choices[id] = new Choices(el, { removeItemButton: true, searchEnabled: true });
+        }
+
+        function filtrarCidadeRapida(cidade) {
+            if (!choices['cidadeFilter']) return;
+            choices['cidadeFilter'].setChoiceByValue(cidade);
+            aplicarFiltro();
+            const toast = document.getElementById('toast');
+            toast.innerText = `Filtro aplicado: ${cidade}`;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2000);
+        }
+
+        function aplicarFiltro() {
+            const fD = choices['dataFilter'].getValue(true);
+            const fM = choices['entregadorFilter'].getValue(true);
+            const fC = choices['cidadeFilter'].getValue(true);
+            const ignoreLow = document.getElementById('ignoreLowToggle').checked;
+
+            // 1. DADOS FILTRADOS (Para Totais, Entregues e Pendentes)
+            // Esses dados respeitam TODOS os filtros ativos (Data, Motorista, Cidade)
+            const filtered = rawData.filter(i => {
+                const d = i[COL.DATA] ? i[COL.DATA].split(' ')[0] : null;
+                return (fD.length === 0 || fD.includes(d)) &&
+                       (fM.length === 0 || fM.includes(i[COL.MOT])) &&
+                       (fC.length === 0 || fC.includes(i[COL.CID]));
+            });
+
+            // 2. DADOS PARA "ÚLTIMA BAIXA" (INDEPENDENTE DA DATA)
+            // Estes dados respeitam Filtro de Motorista e Cidade, mas IGNORAM o filtro de Data
+            // Isso garante que vejamos a última baixa geral daquele motorista naquela rota.
+            const filteredForLastTime = rawData.filter(i => {
+                return (fM.length === 0 || fM.includes(i[COL.MOT])) &&
+                       (fC.length === 0 || fC.includes(i[COL.CID]));
+            });
+
+            // Pré-calcular a última baixa geral por motorista
+            const lastTimeMap = {};
+            filteredForLastTime.forEach(i => {
+                const n = i[COL.MOT] || "S/N";
+                const hStr = i[COL.HORA]; 
+                if (hStr) {
+                    if (!lastTimeMap[n] || hStr > lastTimeMap[n]) {
+                        lastTimeMap[n] = hStr;
+                    }
+                }
+            });
+
+            // MÉTRICAS CARDS
+            let ent = 0;
+            filtered.forEach(i => { if (i[COL.STATUS] === VAL.OK) ent++; });
+            const total = filtered.length;
+            const naoEnt = total - ent;
+
+            document.getElementById('vTotal').innerText = total;
+            document.getElementById('vEnt').innerText = ent;
+            document.getElementById('vNaoEnt').innerText = naoEnt;
+            document.getElementById('vTaxa').innerText = total ? ((ent/total)*100).toFixed(2)+'%' : '0%';
+
+            // PROCESSAR TABELA DE MOTORISTAS
+            const gM = {};
+            filtered.forEach(i => {
+                const n = i[COL.MOT] || "S/N";
+                if (!gM[n]) gM[n] = { total: 0, ent: 0 };
+                gM[n].total++;
+                if (i[COL.STATUS] === VAL.OK) gM[n].ent++;
+            });
+
+            mData = Object.keys(gM).map(k => {
+                const s = gM[k];
+                const taxa = (s.ent/s.total)*100;
+
+                // Formatar a Última Baixa (Data + Hora)
+                let ultShow = "-";
+                if (lastTimeMap[k]) {
+                    const rawTime = lastTimeMap[k]; // Ex: 2026-01-16 18:55:44
+                    // Se for formato ISO YYYY-MM-DD
+                    const parts = rawTime.split(' ');
+                    if (parts.length >= 2) {
+                        const dateParts = parts[0].split('-'); // [2026, 01, 16]
+                        const timePart = parts[1].substring(0, 5); // 18:55
+                        if (dateParts.length === 3) {
+                            ultShow = `${dateParts[2]}/${dateParts[1]} ${timePart}`; // 16/01 18:55
+                        } else {
+                            ultShow = rawTime;
+                        }
+                    } else {
+                        ultShow = rawTime;
+                    }
+                }
+
+                return { 
+                    Entregador: k, 
+                    Total: s.total, 
+                    Entregues: s.ent, 
+                    NaoEntregues: s.total - s.ent, 
+                    Taxa: taxa, 
+                    UltimaBaixa: ultShow // Valor "Geral"
+                };
+            });
+
+            if (ignoreLow) mData = mData.filter(i => i.Total >= 20);
+
+            // PROCESSAR TABELA DE CIDADES
+            const gC = {};
+            filtered.forEach(i => {
+                const n = i[COL.CID] || "S/N";
+                if (!gC[n]) gC[n] = { total: 0, ent: 0 };
+                gC[n].total++;
+                if (i[COL.STATUS] === VAL.OK) gC[n].ent++;
+            });
+            cData = Object.keys(gC).map(k => ({ Cidade: k, Total: gC[k].total, Entregues: gC[k].ent, NaoEntregues: gC[k].total - gC[k].ent, Taxa: (gC[k].ent/gC[k].total)*100 }));
+
+            render();
+        }
+
+        function ordenar(tipo, key) {
+            let s = tipo === 'm' ? mSort : cSort;
+            if (s.k === key) s.d = s.d === 'asc' ? 'desc' : 'asc';
+            else { s.k = key; s.d = 'desc'; }
+            render();
+        }
+
+        function render() {
+            const sortFn = (s) => (a,b) => {
+                let vA = a[s.k], vB = b[s.k];
+                if (s.k === 'UltimaBaixa') { if (vA === "-" || !vA) return 1; if (vB === "-" || !vB) return -1; }
+                return s.d === 'asc' ? (vA > vB ? 1 : -1) : (vA < vB ? 1 : -1);
+            };
+            mData.sort(sortFn(mSort));
+            cData.sort(sortFn(cSort));
+
+            document.getElementById('bMotoristas').innerHTML = mData.map(r => `
+                <tr>
+                    <td>${r.Entregador}</td>
+                    <td>${r.Total}</td>
+                    <td>${r.Entregues}</td>
+                    <td>${r.NaoEntregues}</td>
+                    <td>${r.Taxa.toFixed(2)}%</td>
+                    <td>${r.UltimaBaixa}</td>
+                </tr>`).join('');
+                
+            document.getElementById('bCidades').innerHTML = cData.map(r => `
+                <tr>
+                    <td>${r.Cidade}</td>
+                    <td>${r.Total}</td>
+                    <td>${r.Entregues}</td>
+                    <td>${r.NaoEntregues}</td>
+                    <td>${r.Taxa.toFixed(2)}%</td>
+                </tr>`).join('');
+
+            const updH = (id, s) => document.querySelectorAll(`${id} th`).forEach(th => { th.className = ''; if (th.getAttribute('onclick').includes(s.k)) th.className = 'sort-'+s.d; });
+            updH('#tMotoristas', mSort);
+            updH('#tCidades', cSort);
+        }
+
+        function showLoading(b) { document.getElementById('loading').style.display = b ? 'flex' : 'none'; }
+        function limparFiltros() { location.reload(); }
+
+        function copiarRelatorio() {
+            const toast = document.getElementById('toast');
+            toast.innerText = "Gerando imagem...";
+            toast.classList.add('show');
+            const temp = document.createElement('div');
+            temp.style.position = 'absolute'; temp.style.left = '-9999px'; temp.style.padding = '20px'; temp.style.backgroundColor = '#f4f7f6'; temp.style.width = '1200px';
+            
+            const cards = document.getElementById('metricsSection').cloneNode(true);
+            const table = document.getElementById('driverSection').cloneNode(true);
+            table.querySelector('button').remove();
+            
+            temp.appendChild(cards);
+            temp.appendChild(table);
+            document.body.appendChild(temp);
+
+            html2canvas(temp, { scale: 2 }).then(canvas => {
+                canvas.toBlob(blob => {
+                    navigator.clipboard.write([new ClipboardItem({'image/png': blob})]);
+                    toast.innerText = "Copiado!";
+                    setTimeout(() => toast.classList.remove('show'), 2000);
+                    document.body.removeChild(temp);
+                });
+            });
+        }
+    </script>
+</body>
+</html>
