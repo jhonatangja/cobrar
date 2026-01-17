@@ -42,58 +42,18 @@
         .apply-btn { background: #00897b; }
         .clear-btn { background: #78909c; }
 
-        /* BOTÕES RÁPIDOS (CIDADES) */
+        /* BOTÕES RÁPIDOS */
         .quick-actions { margin-bottom: 15px; padding-bottom: 15px; border-bottom: 1px dashed #ddd; display: flex; gap: 10px; align-items: center; }
         .quick-label { font-weight: bold; color: #555; font-size: 0.9rem; margin-right: 10px; }
-        .quick-btn {
-            background-color: #fff;
-            border: 2px solid #4a148c;
-            color: #4a148c;
-            padding: 8px 16px;
-            border-radius: 20px;
-            cursor: pointer;
-            font-weight: bold;
-            font-size: 0.9rem;
-            transition: all 0.2s;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
+        .quick-btn { background-color: #fff; border: 2px solid #4a148c; color: #4a148c; padding: 8px 16px; border-radius: 20px; cursor: pointer; font-weight: bold; font-size: 0.9rem; transition: all 0.2s; display: flex; align-items: center; gap: 6px; }
         .quick-btn:hover { background-color: #4a148c; color: #fff; }
         .quick-btn i { font-size: 0.8rem; }
 
-        /* CARDS PRINCIPAIS (4 CARDS) */
-        .metrics-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); 
-            gap: 20px;
-        }
-        .metric-card {
-            background: linear-gradient(135deg, #7b1fa2, #4a148c);
-            color: #fff;
-            padding: 25px;
-            border-radius: 8px;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
-            text-align: center;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-        }
-        .metric-card.not-delivered {
-            background: linear-gradient(135deg, #d81b60, #ad1457); 
-        }
-        .metric-card h3 {
-            font-size: 1.1rem;
-            font-weight: 500;
-            margin-bottom: 15px;
-            opacity: 0.9;
-            min-height: 30px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        .metric-card h3 i { margin-right: 8px; }
+        /* CARDS PRINCIPAIS */
+        .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; }
+        .metric-card { background: linear-gradient(135deg, #7b1fa2, #4a148c); color: #fff; padding: 25px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1); text-align: center; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+        .metric-card.not-delivered { background: linear-gradient(135deg, #d81b60, #ad1457); }
+        .metric-card h3 { font-size: 1.1rem; font-weight: 500; margin-bottom: 15px; opacity: 0.9; min-height: 30px; display: flex; align-items: center; justify-content: center; }
         .metric-value { font-size: 2.5rem; font-weight: bold; line-height: 1; }
 
         /* Tabelas */
@@ -191,9 +151,9 @@
                                     <th onclick="ordenar('m', 'Entregador')">Entregador</th>
                                     <th onclick="ordenar('m', 'Total')">Total</th>
                                     <th onclick="ordenar('m', 'Entregues')">Entregues</th>
-                                    <th onclick="ordenar('m', 'NaoEntregues')">Não Entregues</th>
+                                    <th onclick="ordenar('m', 'NaoEntregues')">Pendentes</th>
                                     <th onclick="ordenar('m', 'Taxa')">Taxa (%)</th>
-                                    <th onclick="ordenar('m', 'UltimaBaixa')">Última Baixa</th>
+                                    <th onclick="ordenar('m', 'UltimaBaixa')">Última Baixa (Geral)</th>
                                 </tr>
                             </thead>
                             <tbody id="bMotoristas"></tbody>
@@ -209,7 +169,7 @@
                                 <th onclick="ordenar('c', 'Cidade')">Cidade</th>
                                 <th onclick="ordenar('c', 'Total')">Total</th>
                                 <th onclick="ordenar('c', 'Entregues')">Entregues</th>
-                                <th onclick="ordenar('c', 'NaoEntregues')">Não Entregues</th>
+                                <th onclick="ordenar('c', 'NaoEntregues')">Pendentes</th>
                                 <th onclick="ordenar('c', 'Taxa')">Taxa (%)</th>
                             </tr>
                         </thead>
@@ -228,7 +188,7 @@
         const COL = { DATA: "Tempo de entrega", HORA: "Horário da entrega", MOT: "Responsável pela entrega", CID: "Cidade Destino", STATUS: "Marca de assinatura", MOTIVO: "Motivos dos pacotes problemáticos" };
         const VAL = { OK: "Recebimento com assinatura normal", NOK: "Não entregue" };
         
-        // LISTA NEGRA: Motoristas a serem ignorados completamente
+        // LISTA NEGRA: Motoristas a serem ignorados
         const BLACKLIST_DRIVERS = ["Frqdo-FELIPE LOMBRE MUNDIM"];
 
         let rawData = [], mData = [], cData = [];
@@ -244,12 +204,8 @@
                 const wb = XLSX.read(evt.target.result, { type: 'binary' });
                 const json = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
                 
-                // FILTRAGEM INICIAL (Remover motoristas da blacklist)
-                rawData = json.filter(item => {
-                    const motorista = item[COL.MOT];
-                    // Retorna true se o motorista NÃO estiver na blacklist
-                    return !BLACKLIST_DRIVERS.includes(motorista);
-                });
+                // Filtrar motoristas da blacklist
+                rawData = json.filter(item => !BLACKLIST_DRIVERS.includes(item[COL.MOT]));
 
                 initFilters();
                 aplicarFiltro();
@@ -273,17 +229,10 @@
             choices[id] = new Choices(el, { removeItemButton: true, searchEnabled: true });
         }
 
-        // --- FUNÇÃO PARA BOTÕES RÁPIDOS ---
         function filtrarCidadeRapida(cidade) {
             if (!choices['cidadeFilter']) return;
-            
-            // Define o valor no Choices.js
             choices['cidadeFilter'].setChoiceByValue(cidade);
-            
-            // Aplica o filtro automaticamente
             aplicarFiltro();
-            
-            // Feedback visual
             const toast = document.getElementById('toast');
             toast.innerText = `Filtro aplicado: ${cidade}`;
             toast.classList.add('show');
@@ -296,6 +245,8 @@
             const fC = choices['cidadeFilter'].getValue(true);
             const ignoreLow = document.getElementById('ignoreLowToggle').checked;
 
+            // 1. DADOS FILTRADOS (Para Totais, Entregues e Pendentes)
+            // Esses dados respeitam TODOS os filtros ativos (Data, Motorista, Cidade)
             const filtered = rawData.filter(i => {
                 const d = i[COL.DATA] ? i[COL.DATA].split(' ')[0] : null;
                 return (fD.length === 0 || fD.includes(d)) &&
@@ -303,7 +254,27 @@
                        (fC.length === 0 || fC.includes(i[COL.CID]));
             });
 
-            // MÉTRICAS
+            // 2. DADOS PARA "ÚLTIMA BAIXA" (INDEPENDENTE DA DATA)
+            // Estes dados respeitam Filtro de Motorista e Cidade, mas IGNORAM o filtro de Data
+            // Isso garante que vejamos a última baixa geral daquele motorista naquela rota.
+            const filteredForLastTime = rawData.filter(i => {
+                return (fM.length === 0 || fM.includes(i[COL.MOT])) &&
+                       (fC.length === 0 || fC.includes(i[COL.CID]));
+            });
+
+            // Pré-calcular a última baixa geral por motorista
+            const lastTimeMap = {};
+            filteredForLastTime.forEach(i => {
+                const n = i[COL.MOT] || "S/N";
+                const hStr = i[COL.HORA]; 
+                if (hStr) {
+                    if (!lastTimeMap[n] || hStr > lastTimeMap[n]) {
+                        lastTimeMap[n] = hStr;
+                    }
+                }
+            });
+
+            // MÉTRICAS CARDS
             let ent = 0;
             filtered.forEach(i => { if (i[COL.STATUS] === VAL.OK) ent++; });
             const total = filtered.length;
@@ -314,20 +285,51 @@
             document.getElementById('vNaoEnt').innerText = naoEnt;
             document.getElementById('vTaxa').innerText = total ? ((ent/total)*100).toFixed(2)+'%' : '0%';
 
-            // Tabela Motoristas
+            // PROCESSAR TABELA DE MOTORISTAS
             const gM = {};
             filtered.forEach(i => {
                 const n = i[COL.MOT] || "S/N";
-                if (!gM[n]) gM[n] = { total: 0, ent: 0, ult: "" };
+                if (!gM[n]) gM[n] = { total: 0, ent: 0 };
                 gM[n].total++;
                 if (i[COL.STATUS] === VAL.OK) gM[n].ent++;
-                const h = i[COL.HORA] ? (i[COL.HORA].includes(' ') ? i[COL.HORA].split(' ')[1] : i[COL.HORA]) : "";
-                if (h > gM[n].ult) gM[n].ult = h;
             });
-            mData = Object.keys(gM).map(k => ({ Entregador: k, Total: gM[k].total, Entregues: gM[k].ent, NaoEntregues: gM[k].total - gM[k].ent, Taxa: (gM[k].ent/gM[k].total)*100, UltimaBaixa: gM[k].ult || "-" }));
+
+            mData = Object.keys(gM).map(k => {
+                const s = gM[k];
+                const taxa = (s.ent/s.total)*100;
+
+                // Formatar a Última Baixa (Data + Hora)
+                let ultShow = "-";
+                if (lastTimeMap[k]) {
+                    const rawTime = lastTimeMap[k]; // Ex: 2026-01-16 18:55:44
+                    // Se for formato ISO YYYY-MM-DD
+                    const parts = rawTime.split(' ');
+                    if (parts.length >= 2) {
+                        const dateParts = parts[0].split('-'); // [2026, 01, 16]
+                        const timePart = parts[1].substring(0, 5); // 18:55
+                        if (dateParts.length === 3) {
+                            ultShow = `${dateParts[2]}/${dateParts[1]} ${timePart}`; // 16/01 18:55
+                        } else {
+                            ultShow = rawTime;
+                        }
+                    } else {
+                        ultShow = rawTime;
+                    }
+                }
+
+                return { 
+                    Entregador: k, 
+                    Total: s.total, 
+                    Entregues: s.ent, 
+                    NaoEntregues: s.total - s.ent, 
+                    Taxa: taxa, 
+                    UltimaBaixa: ultShow // Valor "Geral"
+                };
+            });
+
             if (ignoreLow) mData = mData.filter(i => i.Total >= 20);
 
-            // Tabela Cidades
+            // PROCESSAR TABELA DE CIDADES
             const gC = {};
             filtered.forEach(i => {
                 const n = i[COL.CID] || "S/N";
@@ -350,14 +352,30 @@
         function render() {
             const sortFn = (s) => (a,b) => {
                 let vA = a[s.k], vB = b[s.k];
-                if (s.k === 'UltimaBaixa') { if (vA === "-") return 1; if (vB === "-") return -1; }
+                if (s.k === 'UltimaBaixa') { if (vA === "-" || !vA) return 1; if (vB === "-" || !vB) return -1; }
                 return s.d === 'asc' ? (vA > vB ? 1 : -1) : (vA < vB ? 1 : -1);
             };
             mData.sort(sortFn(mSort));
             cData.sort(sortFn(cSort));
 
-            document.getElementById('bMotoristas').innerHTML = mData.map(r => `<tr><td>${r.Entregador}</td><td>${r.Total}</td><td>${r.Entregues}</td><td>${r.NaoEntregues}</td><td>${r.Taxa.toFixed(2)}%</td><td>${r.UltimaBaixa}</td></tr>`).join('');
-            document.getElementById('bCidades').innerHTML = cData.map(r => `<tr><td>${r.Cidade}</td><td>${r.Total}</td><td>${r.Entregues}</td><td>${r.NaoEntregues}</td><td>${r.Taxa.toFixed(2)}%</td></tr>`).join('');
+            document.getElementById('bMotoristas').innerHTML = mData.map(r => `
+                <tr>
+                    <td>${r.Entregador}</td>
+                    <td>${r.Total}</td>
+                    <td>${r.Entregues}</td>
+                    <td>${r.NaoEntregues}</td>
+                    <td>${r.Taxa.toFixed(2)}%</td>
+                    <td>${r.UltimaBaixa}</td>
+                </tr>`).join('');
+                
+            document.getElementById('bCidades').innerHTML = cData.map(r => `
+                <tr>
+                    <td>${r.Cidade}</td>
+                    <td>${r.Total}</td>
+                    <td>${r.Entregues}</td>
+                    <td>${r.NaoEntregues}</td>
+                    <td>${r.Taxa.toFixed(2)}%</td>
+                </tr>`).join('');
 
             const updH = (id, s) => document.querySelectorAll(`${id} th`).forEach(th => { th.className = ''; if (th.getAttribute('onclick').includes(s.k)) th.className = 'sort-'+s.d; });
             updH('#tMotoristas', mSort);
